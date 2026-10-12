@@ -1,0 +1,5 @@
+from .invitation_repository import InvitationRepository
+from .lesson_repository import LessonRepository
+from .role_repository import RoleRepository
+from .student_repository import StudentRepository
+from .user_repository import UserRepository

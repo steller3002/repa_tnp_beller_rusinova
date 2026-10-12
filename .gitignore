@@ -1,0 +1,22 @@
+# окружения
+.venv/
+venv/
+
+# секреты
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+
+# IDE
+.idea/
+.vscode/
+
+# ОС
+.DS_Store
+Thumbs.db
+
+common/scripts
