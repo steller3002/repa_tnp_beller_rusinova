@@ -1,4 +1,7 @@
+import os
 import uuid
+
+import grpc
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -7,6 +10,7 @@ from common.database import get_db
 from common.models import Lesson, User
 from common.repo import LessonRepository, StudentRepository
 from common.security import get_owner_id, get_tutor
+from lesson_statistics_service import statistics_pb2, statistics_pb2_grpc
 from lessons_service.schemas import (AssignStudents, LessonIn, LessonOut,
                                      LessonStudentOut, PaidIn, UnpaidOut)
 
@@ -38,6 +42,35 @@ def unpaid(tutor: User = Depends(get_tutor), db: Session = Depends(get_db)):
     return [UnpaidOut(lesson_id=lesson.id, start_time=lesson.start_time,
                       student_id=student.id, student_name=student.name)
             for lesson, student in rows]
+
+
+@router.get("/statistics")
+def lesson_statistics(owner_id: uuid.UUID = Depends(get_owner_id),
+                      db: Session = Depends(get_db)):
+    print("[API] Получен запрос статистики")
+    lessons = LessonRepository(db).get_for_tutor(owner_id)
+    requests = []
+    for lesson in lessons:
+        m = (lesson.end_time - lesson.start_time).total_seconds() / 60
+        requests.append(statistics_pb2.StatisticsRequest(minutes=m))
+
+    address = os.getenv("STATISTICS_GRPC_ADDRESS", "localhost:50051")
+    print("[API] Отправляем длительности занятий в gRPC")
+    try:
+        with grpc.insecure_channel(address) as channel:
+            client = statistics_pb2_grpc.LessonStatisticsStub(channel)
+            result = client.Calculate(iter(requests), timeout=5)
+    except grpc.RpcError as e:
+        if e.code() == grpc.StatusCode.DEADLINE_EXCEEDED:
+            raise HTTPException(503, "Истек таймаут ожидания ответа от сервера")
+        if e.code() == grpc.StatusCode.UNIMPLEMENTED:
+            raise HTTPException(503, "Метод не реализован или не поддерживается сервером")
+        raise HTTPException(503, "Сервис статистики недоступен")
+
+    print("[API] Получен ответ gRPC, возвращаем пользователю")
+    return {"lesson_count": result.lesson_count,
+            "total_minutes": result.total_minutes,
+            "average_minutes": result.average_minutes}
 
 
 @router.post("", response_model=LessonOut, status_code=201)

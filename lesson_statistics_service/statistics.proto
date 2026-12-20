@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package lesson_statistics;
+
+service LessonStatistics {
+  rpc Calculate (stream StatisticsRequest) returns (StatisticsResponse);
+}
+
+message StatisticsRequest {
+  double minutes = 1;
+}
+
+message StatisticsResponse {
+  int32 lesson_count = 1;
+  double total_minutes = 2;
+  double average_minutes = 3;
+}
