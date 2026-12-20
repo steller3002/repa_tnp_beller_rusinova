@@ -32,7 +32,6 @@ class InvitationRepository:
         return self.db.scalars(stmt).all()
 
     def create_for_tutor(self, tutor_id: uuid.UUID) -> Invitation:
-        """cоздаёт одноразовое приглашение"""
         invitation = Invitation(tutor_id=tutor_id)
         self.db.add(invitation)
         self.db.flush()
@@ -50,7 +49,6 @@ class InvitationRepository:
 
     def accept(self, reference: str, email: str, password_hash: str,
                assistant_role_id: uuid.UUID) -> User:
-        """принимает приглашение"""
         invitation = self.get_by_reference(reference)
         if invitation is None:
             raise ValueError("Приглашение не найдено")

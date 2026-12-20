@@ -18,7 +18,6 @@ class StudentRepository:
         return self.db.get(Student, student_id)
 
     def get_for_tutor(self, tutor_id: uuid.UUID) -> Sequence[Student]:
-        """полные данные учеников репетитора (для роли Tutor)"""
         stmt = (
             select(Student)
             .join(TutorsStudents, TutorsStudents.student_id == Student.id)
@@ -28,7 +27,6 @@ class StudentRepository:
         return self.db.scalars(stmt).all()
 
     def get_for_assistant(self, tutor_id: uuid.UUID):
-        """только id, имя и контакты, без заметок и ставки (для роли Assistant)"""
         stmt = (
             select(Student.id, Student.name, Student.contacts)
             .join(TutorsStudents, TutorsStudents.student_id == Student.id)
@@ -38,7 +36,6 @@ class StudentRepository:
         return self.db.execute(stmt).all()
 
     def belongs_to_tutor(self, student_id: uuid.UUID, tutor_id: uuid.UUID) -> bool:
-        """проверка доступа: этот ученик принадлежит этому репетитору?"""
         stmt = select(TutorsStudents.id).where(
             TutorsStudents.student_id == student_id,
             TutorsStudents.tutor_id == tutor_id,
@@ -46,7 +43,6 @@ class StudentRepository:
         return self.db.scalar(stmt) is not None
 
     def create_for_tutor(self, tutor_id: uuid.UUID, **data) -> Student:
-        """создаёт ученика и сразу привязывает его к репетитору"""
         student = Student(**data)
         self.db.add(student)
         self.db.flush()

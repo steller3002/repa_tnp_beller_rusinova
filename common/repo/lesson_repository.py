@@ -2,12 +2,12 @@ import uuid
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Iterable, Sequence
 
-from sqlalchemy import delete, select, update, inspect
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from common.models import Lesson, LessonsStudents, Student
 
-from common.models.user import User
+
 class LessonRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -26,12 +26,7 @@ class LessonRepository:
     def update(self, lesson: Lesson, **fields) -> Lesson:
         for key, value in fields.items():
             setattr(lesson, key, value)
-            #print(inspect(lesson).persistent)
-
-        user = User(email="fd", password_hash="", role_id=uuid.uuid4())
-        #print(inspect(user).transient)
         self.db.flush()
-        #print(inspect(user).transient)
         return lesson
 
     def remove(self, lesson: Lesson) -> None:
@@ -48,7 +43,6 @@ class LessonRepository:
 
     def get_schedule_in_range(self, tutor_id: uuid.UUID,
                               start: datetime, end: datetime) -> Sequence[Lesson]:
-        """расписание с началом в промежутке от start до end"""
         stmt = (
             select(Lesson)
             .where(Lesson.tutor_id == tutor_id,
@@ -60,14 +54,12 @@ class LessonRepository:
 
     def get_schedule_today(self, tutor_id: uuid.UUID,
                            tz: tzinfo = timezone.utc) -> Sequence[Lesson]:
-        """расписание на сегодня"""
         now = datetime.now(tz)
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         return self.get_schedule_in_range(tutor_id, day_start, day_start + timedelta(days=1))
 
     def assign_students(self, lesson_id: uuid.UUID,
                         student_ids: Iterable[uuid.UUID]) -> None:
-        """назначение учеников на занятие"""
         existing = set(self.db.scalars(
             select(LessonsStudents.student_id)
             .where(LessonsStudents.lesson_id == lesson_id)
@@ -97,7 +89,6 @@ class LessonRepository:
         return self.db.scalars(stmt).all()
 
     def get_student_lessons(self, student_id: uuid.UUID) -> Sequence[Lesson]:
-        """все занятия ученика"""
         stmt = (
             select(Lesson)
             .join(LessonsStudents, LessonsStudents.lesson_id == Lesson.id)
@@ -117,7 +108,6 @@ class LessonRepository:
         self.db.flush()
 
     def get_unpaid(self, tutor_id: uuid.UUID):
-        """неоплаченные занятия репетитора"""
         stmt = (
             select(Lesson, Student)
             .join(LessonsStudents, LessonsStudents.lesson_id == Lesson.id)
