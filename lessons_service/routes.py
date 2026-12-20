@@ -10,6 +10,7 @@ from common.database import get_db
 from common.models import Lesson, User
 from common.repo import LessonRepository, StudentRepository
 from common.security import get_owner_id, get_tutor
+from lessons_service.events import publish_event
 from lesson_statistics_service import statistics_pb2, statistics_pb2_grpc
 from lessons_service.schemas import (AssignStudents, LessonIn, LessonOut,
                                      LessonStudentOut, PaidIn, UnpaidOut)
@@ -76,8 +77,15 @@ def lesson_statistics(owner_id: uuid.UUID = Depends(get_owner_id),
 @router.post("", response_model=LessonOut, status_code=201)
 def create_lesson(data: LessonIn, tutor: User = Depends(get_tutor),
                   db: Session = Depends(get_db)):
+    print("[API] Получен запрос на создание занятия")
     lesson = LessonRepository(db).add(Lesson(tutor_id=tutor.id, **data.model_dump()))
     db.commit()
+    print(f"[API] Занятие {lesson.id} сохранено в БД")
+    publish_event({"event": "lesson_created",
+                   "lesson_id": str(lesson.id),
+                   "tutor_id": str(tutor.id),
+                   "start_time": lesson.start_time.isoformat()})
+    print("[API] Возвращаем ответ пользователю")
     return lesson
 
 
@@ -99,9 +107,17 @@ def update_lesson(lesson_id: uuid.UUID, data: LessonIn,
 @router.delete("/{lesson_id}", status_code=204)
 def delete_lesson(lesson_id: uuid.UUID, tutor: User = Depends(get_tutor),
                   db: Session = Depends(get_db)):
+    print("[API] Получен запрос на удаление занятия")
     lesson = get_own_lesson(lesson_id, tutor.id, db)
+    start_time = lesson.start_time
     LessonRepository(db).remove(lesson)
     db.commit()
+    print(f"[API] Занятие {lesson_id} удалено из БД")
+    publish_event({"event": "lesson_deleted",
+                   "lesson_id": str(lesson_id),
+                   "tutor_id": str(tutor.id),
+                   "start_time": start_time.isoformat()})
+    print("[API] Возвращаем ответ пользователю")
 
 
 @router.get("/{lesson_id}/students", response_model=list[LessonStudentOut])
@@ -134,6 +150,14 @@ def unassign_student(lesson_id: uuid.UUID, student_id: uuid.UUID,
 @router.put("/{lesson_id}/students/{student_id}/paid", status_code=204)
 def set_paid(lesson_id: uuid.UUID, student_id: uuid.UUID, data: PaidIn,
              tutor: User = Depends(get_tutor), db: Session = Depends(get_db)):
+    print("[API] Получен запрос на изменение оплаты")
     get_own_lesson(lesson_id, tutor.id, db)
     LessonRepository(db).set_paid(lesson_id, student_id, data.paid)
     db.commit()
+    print("[API] Статус оплаты сохранён в БД")
+    publish_event({"event": "lesson_paid",
+                   "lesson_id": str(lesson_id),
+                   "student_id": str(student_id),
+                   "tutor_id": str(tutor.id),
+                   "paid": data.paid})
+    print("[API] Возвращаем ответ пользователю")
