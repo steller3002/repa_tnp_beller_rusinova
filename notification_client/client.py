@@ -3,7 +3,7 @@ from datetime import datetime
 
 import websockets
 
-URL = "ws://localhost:8000/"
+URL = "ws://localhost:8001/"
 
 
 async def main():
